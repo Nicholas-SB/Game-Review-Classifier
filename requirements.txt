@@ -1,0 +1,6 @@
+pandas==3.0.6
+langdetect==1.0.9
+nltk==3.10.3
+scikit-learn==1.9.1
+scipy==1.17.1
+xgboost==3.4.1
