@@ -30,7 +30,10 @@ junk = r"(?i)\[/?(?:b|i|u|h[1-3]|spoiler|strike|url|list|olist|quote|code|table|
 
 # 1. Load, remove junk, drop empty and duplicate reviews
 df = pd.read_csv("steam_muck_review.csv")
-df["review"] = df.review.fillna("").astype(str).str.replace(junk, " ", regex=True).str.strip()
+df["review"] = (df.review.fillna("").astype(str)
+                  .str.replace("[’‘]", "'", regex=True) # curly apostrophes -> '
+                  .str.replace(junk, " ", regex=True)
+                  .str.strip())
 df = tidy(df)
 
 # 2. Keep English reviews only
