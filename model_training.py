@@ -1,7 +1,12 @@
 
 import pandas as pd
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import (
+    train_test_split,
+    StratifiedKFold,
+    GridSearchCV,
+    cross_val_score
+)
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.pipeline import Pipeline
 
@@ -12,7 +17,13 @@ from sklearn.svm import LinearSVC
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix
+)
 
 
 # 1. Load dataset
@@ -33,6 +44,13 @@ X_train, X_test, y_train, y_test = train_test_split(
     test_size=0.2,
     random_state=42,
     stratify=y
+)
+
+# Define 5-fold stratified cross-validation
+cv = StratifiedKFold(
+    n_splits=5,
+    shuffle=True,
+    random_state=42
 )
 
 print("\nTraining reviews:", len(X_train))
@@ -67,6 +85,36 @@ models = {
     )
 }
 
+# Define hyperparameters for tuning
+param_grids = {
+    "Multinomial Naive Bayes": {
+        "classifier__alpha": [0.01, 0.1, 0.5, 1.0],
+        "classifier__fit_prior": [True, False]
+    },
+
+    "Logistic Regression": {
+        "classifier__C": [0.1, 1, 10],
+        "classifier__class_weight": [None, "balanced"]
+    },
+
+    "Linear SVM": {
+        "classifier__C": [0.1, 1, 10],
+        "classifier__class_weight": [None, "balanced"]
+    },
+
+    "Random Forest": {
+        "classifier__n_estimators": [100, 200],
+        "classifier__max_depth": [None, 30],
+        "classifier__class_weight": [None, "balanced"]
+    },
+
+    "XGBoost": {
+        "classifier__n_estimators": [100, 200],
+        "classifier__max_depth": [3, 6],
+        "classifier__learning_rate": [0.1, 0.3],
+        "classifier__scale_pos_weight": [1, 7]
+    }
+}
 
 # 4. Train and test each model
 trained_models = {}
@@ -86,8 +134,39 @@ for name, model in models.items():
             ("classifier", model)
         ])
 
-    # Train model
-    pipeline.fit(X_train, y_train)
+    # Train model with 5-fold cross-validation
+    if name == "Dummy Classifier":
+
+        cv_scores = cross_val_score(
+            pipeline,
+            X_train,
+            y_train,
+            cv=cv,
+            scoring="f1_macro"
+        )
+
+        cv_f1 = cv_scores.mean()
+        pipeline.fit(X_train, y_train)
+
+    else:
+
+        grid_search = GridSearchCV(
+            pipeline,
+            param_grids[name],
+            cv=cv,
+            scoring="f1_macro",
+            n_jobs=1,
+            verbose=1
+        )
+
+        grid_search.fit(X_train, y_train)
+
+        pipeline = grid_search.best_estimator_
+        cv_f1 = grid_search.best_score_
+
+        print("Best parameters:", grid_search.best_params_)
+
+    print("CV Macro F1:", round(cv_f1, 4))
 
     # Generate predictions
     y_pred = pipeline.predict(X_test)
@@ -95,19 +174,37 @@ for name, model in models.items():
     # Store trained model and predictions
     trained_models[name] = pipeline
     predictions[name] = y_pred
-
-    # Initial performance check
+    
+    # Evaluate model performance
     accuracy = accuracy_score(y_test, y_pred)
+
+    precision = precision_score(
+        y_test, y_pred, pos_label=1, zero_division=0
+    )
+
+    recall = recall_score(
+        y_test, y_pred, pos_label=1, zero_division=0
+    )
+
     macro_f1 = f1_score(y_test, y_pred, average="macro")
+
+    cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
 
     results.append({
         "Model": name,
         "Accuracy": accuracy,
-        "Macro F1": macro_f1
+        "Precision": precision,
+        "Recall": recall,
+        "Macro F1": macro_f1,
+        "CV Macro F1": cv_f1
     })
 
     print("Accuracy:", round(accuracy, 4))
+    print("Precision:", round(precision, 4))
+    print("Recall:", round(recall, 4))
     print("Macro F1:", round(macro_f1, 4))
+    print("Confusion Matrix:")
+    print(cm)
 
 
 # 5. Display model comparison
