@@ -1,0 +1,25 @@
+{
+    "Multinomial Naive Bayes": {
+        "classifier__alpha": 1.0,
+        "classifier__fit_prior": false
+    },
+    "Logistic Regression": {
+        "classifier__C": 10,
+        "classifier__class_weight": null
+    },
+    "Linear SVM": {
+        "classifier__C": 1,
+        "classifier__class_weight": null
+    },
+    "Random Forest": {
+        "classifier__class_weight": "balanced",
+        "classifier__max_depth": 30,
+        "classifier__n_estimators": 200
+    },
+    "XGBoost": {
+        "classifier__learning_rate": 0.3,
+        "classifier__max_depth": 6,
+        "classifier__n_estimators": 200,
+        "classifier__scale_pos_weight": 7
+    }
+}

@@ -1,4 +1,3 @@
-
 import pandas as pd
 from transformation import preprocess_sentence
 from sklearn.model_selection import (
@@ -25,6 +24,9 @@ from sklearn.metrics import (
     confusion_matrix
 )
 
+import joblib
+import os
+import json
 
 # 1. Load dataset
 df = pd.read_csv(
@@ -132,6 +134,11 @@ param_grids = {
 trained_models = {}
 predictions = {}
 results = []
+best_parameters = {}
+confusion_matrices = {}
+
+os.makedirs("trained_models", exist_ok=True)
+os.makedirs("evaluation_results", exist_ok=True)
 
 for name, model in models.items():
 
@@ -180,6 +187,7 @@ for name, model in models.items():
         cv_f1 = grid_search.best_score_
 
         print("Best parameters:", grid_search.best_params_)
+        best_parameters[name] = grid_search.best_params_
 
     print("CV Macro F1:", round(cv_f1, 4))
 
@@ -189,7 +197,17 @@ for name, model in models.items():
     # Store trained model and predictions
     trained_models[name] = pipeline
     predictions[name] = y_pred
-    
+
+    # Save trained model
+    filename = name.lower().replace(" ", "_")
+
+    joblib.dump(
+        pipeline,
+        f"trained_models/{filename}.joblib"
+    )
+
+    print("Model saved:", filename)
+
     # Evaluate model performance
     accuracy = accuracy_score(y_test, y_pred)
 
@@ -204,7 +222,7 @@ for name, model in models.items():
     macro_f1 = f1_score(y_test, y_pred, average="macro")
 
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
-
+    confusion_matrices[name] = cm.tolist()
     results.append({
         "Model": name,
         "Accuracy": accuracy,
@@ -233,3 +251,39 @@ print(
         ascending=False
     ).to_string(index=False)
 )
+
+# 6. Export evaluation results
+
+# Save model comparison
+results_df.sort_values(
+    by="Macro F1",
+    ascending=False
+).to_csv(
+    "evaluation_results/model_results.csv",
+    index=False
+)
+
+# Save best hyperparameters
+with open("evaluation_results/best_parameters.json", "w") as f:
+    json.dump(best_parameters, f, indent=4)
+
+# Save confusion matrices
+with open("evaluation_results/confusion_matrices.json", "w") as f:
+    json.dump(confusion_matrices, f, indent=4)
+
+# Save individual test predictions
+prediction_df = pd.DataFrame({
+    "review": df.loc[X_test.index, "review"],
+    "clean": X_test,
+    "actual_label": y_test
+})
+
+for name, y_pred in predictions.items():
+    prediction_df[name] = y_pred
+
+prediction_df.to_csv(
+    "evaluation_results/model_predictions.csv",
+    index=False
+)
+
+print("\nAll evaluation results saved successfully.")
