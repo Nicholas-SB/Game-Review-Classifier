@@ -1,6 +1,6 @@
 
 import pandas as pd
-
+from transformation import preprocess_sentence
 from sklearn.model_selection import (
     train_test_split,
     StratifiedKFold,
@@ -27,9 +27,21 @@ from sklearn.metrics import (
 
 
 # 1. Load dataset
-df = pd.read_csv("steam_muck_review_preprocessed.csv")
+df = pd.read_csv(
+    "steam_muck_review_preprocessed.csv"
+).dropna(subset=["review"])
 
-X = df["review"]
+# Apply text transformation
+print("Transforming reviews...")
+
+df["clean"] = df["review"].apply(
+    lambda t: " ".join(preprocess_sentence(t))
+)
+
+# Remove empty transformed reviews
+df = df[df["clean"].str.strip() != ""]
+
+X = df["clean"]
 y = df["voted_up"].map({True: 0, False: 1})
 
 print("Total reviews:", len(df))
@@ -130,7 +142,10 @@ for name, model in models.items():
         pipeline = model
     else:
         pipeline = Pipeline([
-            ("tfidf", TfidfVectorizer()),
+            ("tfidf", TfidfVectorizer(
+                max_features=2000,
+                ngram_range=(1, 2)
+            )),
             ("classifier", model)
         ])
 
