@@ -5,3 +5,4 @@ scikit-learn==1.9.1
 scipy==1.17.1
 xgboost==3.4.1
 numpy==2.5.5
+requests==2.34.2
