@@ -13,7 +13,7 @@
     },
     "Random Forest": {
         "classifier__class_weight": "balanced",
-        "classifier__max_depth": 30,
+        "classifier__max_depth": null,
         "classifier__n_estimators": 200
     },
     "XGBoost": {
